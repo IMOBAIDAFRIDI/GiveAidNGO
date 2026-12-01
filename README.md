@@ -35,6 +35,9 @@
 
 ---
 
-## 🚀 Default Credentials
-- **Admin Email:** `admin@giveaid.org`
-- **Admin Password:** `A@dmin123`
+## 🔐 Admin Account
+There is no default admin password. Set the `ADMIN_PASSWORD` environment variable before starting the app:
+- **New database:** the admin account (`admin@giveaid.org`) is created with this password.
+- **Existing database:** the admin password is updated to this value at startup.
+
+Never commit the password to the repository.

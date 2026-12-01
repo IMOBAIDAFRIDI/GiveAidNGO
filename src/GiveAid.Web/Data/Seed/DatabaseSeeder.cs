@@ -33,12 +33,17 @@ public static class DatabaseSeeder
 
         // 2. Admin User
         var adminEmail = "admin@giveaid.org";
-        // Production: set ADMIN_PASSWORD (env) so the admin password is private.
-        // Local dev without it falls back to the demo password.
+        // The admin password only ever comes from ADMIN_PASSWORD (env). There is no
+        // built-in default: without it, a new admin account is not created.
         var configuredAdminPassword = Environment.GetEnvironmentVariable("ADMIN_PASSWORD")?.Trim();
-        var adminPassword = string.IsNullOrEmpty(configuredAdminPassword) ? "A@dmin123" : configuredAdminPassword;
         var adminUser = await userManager.FindByEmailAsync(adminEmail);
-        if (adminUser == null)
+        if (adminUser == null && string.IsNullOrEmpty(configuredAdminPassword))
+        {
+            scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(nameof(DatabaseSeeder))
+                .LogWarning("ADMIN_PASSWORD is not set, so the admin account was not created.");
+        }
+        else if (adminUser == null)
         {
             adminUser = new ApplicationUser
             {
@@ -57,18 +62,10 @@ public static class DatabaseSeeder
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
-            IdentityResult res;
-            if (string.IsNullOrEmpty(configuredAdminPassword))
-            {
-                res = await userManager.CreateAsync(adminUser, adminPassword);
-            }
-            else
-            {
-                // Generated secrets (e.g. Render's) may not match the complexity
-                // rules, so hash the configured value directly.
-                adminUser.PasswordHash = userManager.PasswordHasher.HashPassword(adminUser, configuredAdminPassword);
-                res = await userManager.CreateAsync(adminUser);
-            }
+            // Generated secrets (e.g. Render's) may not match the complexity
+            // rules, so hash the configured value directly.
+            adminUser.PasswordHash = userManager.PasswordHasher.HashPassword(adminUser, configuredAdminPassword!);
+            var res = await userManager.CreateAsync(adminUser);
             if (res.Succeeded)
             {
                 await userManager.AddToRoleAsync(adminUser, SystemRoles.Admin);
